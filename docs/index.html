@@ -328,6 +328,34 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); outline:
 .pc-datas li.conflito { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: var(--warn-soft); }
 .pc-datas .conf { font-size: 14px; color: var(--warn); margin-left: 30px; }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+/* adoração: compromisso fixo do mês */
+.ev.adora { --c: var(--gold); }
+.ev.adora i { font-style: normal; font-weight: 700; color: var(--gold); }
+.ev.adora.sem-resp { background: var(--warn-soft); color: var(--warn); outline: 1.5px dashed var(--warn); outline-offset: -1.5px; }
+.ev.adora.sem-resp i { color: var(--warn); }
+.cartao-ev.adora { --c: var(--gold); }
+.cartao-ev.adora.sem-resp { background: var(--warn-soft); border-style: dashed; border-left-style: solid; }
+.ponto.adora { background: var(--gold); border-radius: 2px; transform: rotate(45deg) scale(.9); }
+.ponto.adora.pend { background: transparent; border: 1.5px solid var(--warn); }
+.modo-reserva { margin-bottom: 18px; }
+.meses-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.mes-card { position: relative; display: grid; align-content: start; gap: 4px; border: 1px solid var(--line); border-radius: var(--r); padding: 12px 12px 12px 44px; cursor: pointer; background: var(--surface); min-height: 88px; }
+.mes-card input { position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+.mes-card .mc-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.mes-card .mc-cab span { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mes-card .mc-resp { font-size: 14px; color: var(--ink-2); line-height: 1.35; }
+.mes-card.sem-resp .mc-resp { color: var(--warn); font-weight: 600; }
+.mes-card.marcado { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+.mes-card.bloqueado { cursor: default; background: var(--surface-2); }
+.mes-card.bloqueado .mc-cab, .mes-card.bloqueado input { opacity: .55; }
+.adm-meses { display: grid; gap: 8px; }
+.adm-mes { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 14px; }
+.adm-mes.sem-resp { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
+.am-resp { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+.am-pessoa { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.am-add { display: flex; gap: 6px; align-items: center; }
+.am-add select { width: auto; max-width: 210px; min-height: 34px; padding: 4px 8px; font-size: 15px; }
+@media (max-width: 700px) { .adm-mes { grid-template-columns: minmax(0, 1fr); } }
 /* editar o próprio pedido */
 .ed-datas { display: grid; gap: 8px; }
 .ed-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; background: var(--surface); }
@@ -539,6 +567,10 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 
   <!-- ===================== RESERVAR ===================== -->
   <section class="pagina" id="pg-reservar" hidden>
+    <div class="seg modo-reserva" id="modoReserva" role="group" aria-label="O que você quer fazer" hidden>
+      <button type="button" data-modo-res="espaco" aria-pressed="true">Reservar um espaço</button>
+      <button type="button" data-modo-res="adoracao" aria-pressed="false">Escala da adoração</button>
+    </div>
     <div id="formArea">
       <div class="pg-cab">
         <h2>Reservar um espaço</h2>
@@ -663,6 +695,43 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
         </aside>
       </div>
     </div>
+    <div id="adoraArea" hidden>
+      <div class="pg-cab">
+        <h2 id="adoraTitulo">Escala da adoração</h2>
+        <p id="adoraIntro"></p>
+      </div>
+      <div class="form-layout">
+        <form id="formAdora" class="form-main" novalidate>
+          <fieldset class="bloco">
+            <legend><span class="passo">1</span>Quem vai assumir</legend>
+            <div class="campo">
+              <label for="aPastoral">Pastoral ou movimento</label>
+              <select id="aPastoral"></select>
+              <input type="text" id="aPastoralOutra" placeholder="Escreva o nome da pastoral ou movimento" hidden>
+            </div>
+            <div class="linha2">
+              <div class="campo"><label for="aResp">Nome do responsável</label><input type="text" id="aResp" autocomplete="name"></div>
+              <div class="campo"><label for="aTel">Telefone / WhatsApp</label><input type="tel" id="aTel" inputmode="tel" autocomplete="tel" placeholder="(11) 91234-5678"></div>
+            </div>
+            <div class="campo"><label for="aEmail">E-mail <span class="opc">(opcional: para receber a confirmação)</span></label><input type="email" id="aEmail" autocomplete="email"></div>
+          </fieldset>
+          <fieldset class="bloco">
+            <legend><span class="passo">2</span>Meses que a pastoral pode assumir</legend>
+            <div class="seg" id="adoraAnos" role="group" aria-label="Ano"></div>
+            <p class="dica">Marque um ou mais meses. Cada mês mostra quem já está: mais de uma pastoral pode ficar com o mesmo mês.</p>
+            <div class="meses-grid" id="adoraMeses"></div>
+            <div class="campo"><label for="aObs">Observações para a secretaria <span class="opc">(opcional)</span></label><textarea id="aObs" rows="2" maxlength="1500"></textarea></div>
+          </fieldset>
+        </form>
+        <aside class="resumo" aria-live="polite">
+          <h3>Resumo</h3>
+          <div id="adoraResumo"></div>
+          <p class="alerta erro" id="adoraErro" hidden></p>
+          <button class="btn primario grande" type="submit" form="formAdora" id="btnAdora">Enviar</button>
+          <p class="dica" id="adoraDica"></p>
+        </aside>
+      </div>
+    </div>
     <div id="sucessoArea" hidden></div>
   </section>
 
@@ -707,8 +776,10 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       <div class="seg sec-abas" role="group" aria-label="Lista">
         <button data-secaba="pendentes" aria-pressed="true">Aguardando aprovação <span class="contador" id="contPend">0</span></button>
         <button data-secaba="todas" aria-pressed="false">Todas as reservas</button>
+        <button data-secaba="adoracao" aria-pressed="false" id="secAbaAdora" hidden>Adoração</button>
       </div>
       <div id="secPendentes" class="pedidos"></div>
+      <div id="secAdora" hidden></div>
       <div id="secTodas" hidden>
         <div class="filtros">
           <select id="tAno" aria-label="Ano"></select>
@@ -732,6 +803,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   <div class="links">
     <button class="link-btn" data-acao="copiar-link" data-pagina="">Copiar link do calendário</button>
     <button class="link-btn" data-acao="copiar-link" data-pagina="reservar">Copiar link do formulário</button>
+    <button class="link-btn" data-acao="copiar-link" data-pagina="adoracao" id="linkCopiarAdora" hidden>Copiar link da escala da adoração</button>
     <button class="link-btn" data-ir="secretaria">Área da secretaria</button>
   </div>
 </footer>
@@ -759,7 +831,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   var DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
   var DIAS_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var DIAS_NOME = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-  var PALETA = ['#2f6db3', '#b4472c', '#2b8556', '#8a4fb3', '#b07a12', '#1d8a8f', '#b23a70', '#5f7a1f', '#4b5fc6', '#8c5a3a', '#467089', '#9a3fa0'];
+  var PALETA = ['#2f6db3', '#b4472c', '#2b8556', '#8a4fb3', '#d0761f', '#1d8a8f', '#b23a70', '#5f7a1f', '#4b5fc6', '#8c5a3a', '#467089', '#9a3fa0'];
   var ST_ROTULO = { Pendente: 'Aguardando aprovação', Confirmado: 'Confirmado', Recusado: 'Recusado', Cancelado: 'Cancelado' };
   var ST_CLASSE = { Pendente: 'pend', Confirmado: 'conf', Recusado: 'recu', Cancelado: 'canc' };
   var ICO_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -839,7 +911,10 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   function brMedio(s) { return DIAS_C[diaSem(s)] + ', ' + br(s); }
   function brLongo(s) { var p = partes(s); return DIAS[diaSem(s)] + ', ' + p.d + ' de ' + MESES[p.m - 1] + ' de ' + p.a; }
   function valido(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && +s.slice(0, 4) >= 2000 && +s.slice(0, 4) <= 2100; }
-  function horario(e) { return e.diaInteiro || !e.inicio ? 'Dia inteiro' : e.inicio + (e.fim ? '–' + e.fim : ''); }
+  function horario(e) {
+    if (e && e.tipo === 'Adoração') return horarioAdoracao();
+    return e.diaInteiro || !e.inicio ? 'Dia inteiro' : e.inicio + (e.fim ? '–' + e.fim : '');
+  }
   function minutos(h) { var p = String(h || '').split(':'); return (+p[0]) * 60 + (+p[1] || 0); }
 
   function pascoa(Y) {
@@ -993,7 +1068,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       else t.removeAttribute('aria-current');
     });
     if (pagina === 'calendario') renderCalendario();
-    if (pagina === 'reservar') { atualizarForm(); }
+    if (pagina === 'reservar') { aplicarModoReserva(); atualizarForm(); }
     if (pagina === 'secretaria') abrirSecretaria();
     if (S.embutido) $('#tabTelaCheia').href = S.url + (pagina === 'calendario' ? '' : '?pagina=' + pagina);
     if (!semRolar) window.scrollTo(0, 0);
@@ -1162,13 +1237,85 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   function renderLegenda() {
     var per = periodoAtual();
     var usados = {};
-    eventosEntre(per.ini, per.fim, { semFiltro: true }).forEach(function (e) { (e.locais || []).slice(0, 1).forEach(function (l) { usados[l] = true; }); });
+    eventosEntre(per.ini, per.fim, { semFiltro: true }).forEach(function (e) { if (!ehAdoracao(e)) (e.locais || []).slice(0, 1).forEach(function (l) { usados[l] = true; }); });
     var html = Object.keys(usados).sort().map(function (l) {
       return '<span><i class="sw" style="--c:' + corLocal(l) + '"></i>' + esc(l) + '</span>';
     }).join('');
     if (CFG.mostrarPendentes !== false) html += '<span><i class="sw tracejado"></i>Tracejado = aguardando aprovação</span>';
+    if (adCfg().ativa) html += '<span><i class="sw" style="--c:var(--gold)"></i>' + esc(adCfg().nome) + ' (todo dia ' + adCfg().dia + ')</span>';
     html += '<span><i class="sw esp"></i>Feriados e datas especiais</span>';
     $('#legenda').innerHTML = html;
+  }
+
+  // ---------- adoração: compromisso fixo de todo mês (ex.: todo dia 16)
+  var TIPO_AD = 'Adoração';
+  function ehAdoracao(e) { return !!e && e.tipo === TIPO_AD; }
+  function adCfg() { return CFG.adoracao || { ativa: false, dia: 16, nome: 'Adoração', local: '', inicio: '', fim: '' }; }
+  function horarioAdoracao() { var a = adCfg(); return a.inicio ? a.inicio + (a.fim ? '–' + a.fim : '') : 'Horário a definir'; }
+  function adoraNoDia(d) { var a = adCfg(); return !!a.ativa && partes(d).d === a.dia; }
+  function isoSeExiste(a, m, d) { return d <= diasNoMes(a, m) ? iso(a, m, d) : null; }
+  /** Separa o compromisso da adoração (com as pastorais responsáveis) dos outros eventos do dia. */
+  function itensDoDia(d, lista, semFiltro) {
+    var rows = lista.filter(ehAdoracao), normais = lista.filter(function (e) { return !ehAdoracao(e); });
+    var a = adCfg(), c = null;
+    if (adoraNoDia(d) || rows.length) {
+      var oculto = !semFiltro && ((S.fPastoral && !rows.length) || (S.fLocal && S.fLocal !== a.local));
+      if (!oculto) {
+        c = { data: d, nome: a.nome || 'Adoração', local: a.local || '', horario: horarioAdoracao(), resp: rows,
+          confirmados: rows.filter(function (e) { return e.status === 'Confirmado'; }) };
+      }
+    }
+    return { adora: c, normais: normais };
+  }
+  function nomesAdora(c, comStatus) {
+    return c.resp.map(function (e) { return e.pastoral + (comStatus && e.status === 'Pendente' ? ' (a confirmar)' : ''); }).join(', ');
+  }
+  function htmlAdoraCurto(c, extra) {
+    var sem = !c.resp.length, pend = !sem && !c.confirmados.length;
+    return '<button class="ev adora' + (sem ? ' sem-resp' : '') + (pend ? ' pend' : '') + (extra ? ' extra' : '') + '" data-adora="' + c.data + '" title="' +
+      esc(c.nome + ' · ' + c.horario + ' · ' + c.local + ' · ' + (sem ? 'responsável a definir' : nomesAdora(c, true))) + '">' +
+      (adCfg().inicio ? '<span class="h">' + esc(adCfg().inicio) + '</span> ' : '') + '<i>Adoração:</i> ' + esc(sem ? 'a definir' : nomesAdora(c)) + '</button>';
+  }
+  function htmlAdoraCartao(c) {
+    var sem = !c.resp.length;
+    return '<button class="cartao-ev adora' + (sem ? ' sem-resp' : '') + '" data-adora="' + c.data + '">' +
+      '<span class="ce-h">' + esc(c.horario) + '</span>' +
+      '<span class="ce-t">' + esc(c.nome) + '</span>' +
+      '<span class="ce-m">' + esc(c.local) + '</span>' +
+      '<span class="ce-b">' + (sem ? '<span class="badge pend">Responsável a definir</span>' : c.resp.map(function (e) {
+        return '<span class="badge ' + (e.status === 'Pendente' ? 'pend' : 'conf') + '">' + esc(e.pastoral) + (e.status === 'Pendente' ? ' · a confirmar' : '') + '</span>';
+      }).join('')) + '</span></button>';
+  }
+  function chipsDoDia(d, lista, limite) {
+    var it = itensDoDia(d, lista), fs = [];
+    if (it.adora) fs.push(function (x) { return htmlAdoraCurto(it.adora, x); });
+    it.normais.forEach(function (e) { fs.push(function (x) { return htmlEvCurto(e, x); }); });
+    var pontos = (it.adora ? ['<i class="ponto adora' + (it.adora.resp.length ? '' : ' pend') + '"></i>'] : [])
+      .concat(it.normais.slice(0, 6).map(function (e) { return '<i class="ponto' + (e.status === 'Pendente' ? ' pend' : '') + '" style="--c:' + corEvento(e) + '"></i>'; }));
+    return fs.map(function (f, j) { return f(j >= limite); }).join('') +
+      (fs.length > limite ? '<button class="mais" data-dia="' + d + '">+' + (fs.length - limite) + ' mais</button>' : '') +
+      (pontos.length ? '<div class="ev-pontos">' + pontos.join('') + '</div>' : '');
+  }
+  function cartoesDoDia(d, lista, vazio) {
+    var it = itensDoDia(d, lista);
+    return ((it.adora ? htmlAdoraCartao(it.adora) : '') + it.normais.map(htmlCartao).join('')) || vazio || '';
+  }
+  function abrirAdoracao(d) {
+    var c = itensDoDia(d, eventosEntre(d, d, { semFiltro: true }), true).adora;
+    if (!c) return;
+    var corpo = '<p class="meta" style="font-size:17px;color:var(--ink)"><b>' + esc(cap(brLongo(d))) + '</b><br>' + esc(c.horario) + ' · ' + esc(c.local) + '</p>' +
+      '<p style="margin:0">Compromisso fixo da paróquia: todo dia ' + adCfg().dia + ', uma ou mais pastorais ficam responsáveis pela adoração.</p>' +
+      (c.resp.length ? '<div><h4 style="margin-bottom:6px">Responsáveis</h4><div class="lista-datas">' + c.resp.map(function (e) {
+        return '<span class="badge ' + (e.status === 'Pendente' ? 'pend' : 'conf') + '" style="font-size:15px;padding:4px 10px">' + esc(e.pastoral) + (e.status === 'Pendente' ? ' · aguardando aprovação' : '') + '</span>';
+      }).join('') + '</div></div>' : '<p class="alerta warn">Ainda não há pastoral responsável por este mês.</p>');
+    var botoes = [];
+    if (d >= S.hoje || S.modoSec) {
+      botoes.push({ texto: c.resp.length ? 'Minha pastoral também pode' : 'Assumir a adoração deste mês', classe: 'primario', acao: function () { fecharJanela(); abrirEscala(d.slice(0, 7)); } });
+    }
+    if (S.admin.senha) {
+      botoes.push({ texto: 'Ver na secretaria', classe: '', acao: function () { fecharJanela(); S.admin.aba = 'adoracao'; S.admin.ano = +d.slice(0, 4); S.admin.linhas = null; irPara('secretaria'); } });
+    }
+    abrirJanela(c.nome, corpo, botoes);
   }
 
   /** "Preparação: " antes do nome, a não ser que o nome já comece com o tipo (ex.: "Ensaio do coral"). */
@@ -1215,9 +1362,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
           '<div class="dia-top"><span class="dia-n">' + partes(dia).d + '</span>' +
           (esp.length ? '<span class="dia-esp" title="' + esc(esp.map(function (x) { return x.nome; }).join(' · ')) + '">' + esc(esp.map(function (x) { return x.nome; }).join(' · ')) + '</span>' : '') +
           '</div>' +
-          lista.map(function (e, j) { return htmlEvCurto(e, j >= limite); }).join('') +
-          (lista.length > limite ? '<button class="mais" data-dia="' + dia + '">+' + (lista.length - limite) + ' mais</button>' : '') +
-          (lista.length ? '<div class="ev-pontos">' + lista.slice(0, 6).map(function (e) { return '<i class="ponto' + (e.status === 'Pendente' ? ' pend' : '') + '" style="--c:' + corEvento(e) + '"></i>'; }).join('') + '</div>' : '') +
+          (fora ? '' : chipsDoDia(dia, lista, limite)) +
           '</div>';
         dia = somaDias(dia, 1);
       }
@@ -1234,7 +1379,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       html += '<div class="sem-dia' + (d === S.hoje ? ' hoje' : '') + '" data-dia="' + d + '">' +
         '<div class="sem-cab"><b>' + DIAS_C[i] + '</b><span class="n">' + pad(partes(d).d) + '/' + pad(partes(d).m) + '</span></div>' +
         esp.map(function (x) { return '<div class="esp-linha">' + esc(x.nome) + '</div>'; }).join('') +
-        (lista.length ? lista.map(htmlCartao).join('') : '<div class="sem-vazio">Nada reservado</div>') +
+        cartoesDoDia(d, lista, '<div class="sem-vazio">Nada reservado</div>') +
         '</div>';
     }
     return '<div class="semana">' + html + '</div>';
@@ -1244,12 +1389,12 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     var evs = porDia(eventosEntre(ini, fim));
     var html = '';
     for (var d = ini; d <= fim; d = somaDias(d, 1)) {
-      var lista = evs[d] || [], esp = especiaisDe(d);
-      if (!lista.length && !esp.length) continue;
+      var lista = evs[d] || [], esp = especiaisDe(d), cards = cartoesDoDia(d, lista);
+      if (!cards && !esp.length) continue;
       html += '<div class="lista-dia' + (d === S.hoje ? ' hoje' : '') + '">' +
         '<div class="lista-data"><span class="n">' + pad(partes(d).d) + '</span><span class="s">' + DIAS_C[diaSem(d)] + '</span></div>' +
         '<div class="lista-evs">' + esp.map(function (x) { return '<div class="esp-linha">' + esc(x.nome) + '</div>'; }).join('') +
-        (lista.length ? '<div class="cartoes">' + lista.map(htmlCartao).join('') + '</div>' : '') + '</div></div>';
+        (cards ? '<div class="cartoes">' + cards + '</div>' : '') + '</div></div>';
     }
     if (!html) {
       html = '<div class="vazio">Nenhuma reserva ' + (S.fLocal || S.fPastoral ? 'com esses filtros ' : '') + 'neste período.' +
@@ -1278,9 +1423,9 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   }
 
   function abrirDia(d) {
-    var lista = eventosEntre(d, d), esp = especiaisDe(d);
+    var lista = eventosEntre(d, d), esp = especiaisDe(d), cards = cartoesDoDia(d, lista);
     var corpo = (esp.length ? esp.map(function (x) { return '<div class="esp-linha">' + esc(x.nome) + '</div>'; }).join('') : '') +
-      (lista.length ? '<div style="display:grid;gap:8px">' + lista.map(htmlCartao).join('') + '</div>' : '<p class="meta">Nenhuma reserva neste dia' + (S.fLocal || S.fPastoral ? ' (com os filtros escolhidos)' : '') + '.</p>');
+      (cards ? '<div style="display:grid;gap:8px">' + cards + '</div>' : '<p class="meta">Nenhuma reserva neste dia' + (S.fLocal || S.fPastoral ? ' (com os filtros escolhidos)' : '') + '.</p>');
     var botoes = [];
     if (d >= S.hoje || S.modoSec) {
       botoes.push({ texto: 'Reservar um espaço neste dia', classe: 'primario', acao: function () { fecharJanela(); prepararForm(d); irPara('reservar'); } });
@@ -1329,7 +1474,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     $('#rLocais').innerHTML = (CFG.locais || []).map(function (l, i) {
       return '<label class="chip-op" style="--c:' + corLocal(l.nome) + '"><input type="checkbox" value="' + esc(l.nome) + '" id="loc' + i + '"><span>' + esc(l.nome) + '</span></label>';
     }).join('') || '<p class="dica">Nenhum local cadastrado. A secretaria precisa preencher a aba “Locais” da planilha.</p>';
-    $('#xTipo').innerHTML = (CFG.tipos || []).filter(function (t) { return t !== 'Evento'; }).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+    $('#xTipo').innerHTML = (CFG.tipos || []).filter(function (t) { return t !== 'Evento' && t !== TIPO_AD; }).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     if (CFG.aviso) { $('#avisoForm').textContent = CFG.aviso; $('#avisoForm').hidden = false; }
     aplicarMinimos();
     montarRepeticao();
@@ -1668,9 +1813,10 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   function mostrarSucesso(r, dados) {
     var eraSec = S.modoSec;
     var tudoConf = r.pendentes === 0;
+    var ehAd = r.datas.every(ehAdoracao);
     var html = '<div class="sucesso">' +
       '<div class="selo">' + ICO_OK + '</div>' +
-      '<h2 style="font-size:28px">' + (eraSec ? 'Reserva lançada' : tudoConf ? 'Reserva confirmada' : 'Pedido enviado') + '</h2>' +
+      '<h2 style="font-size:28px">' + (ehAd ? (eraSec ? 'Escala lançada' : tudoConf ? 'Escala confirmada' : 'Escala enviada') : (eraSec ? 'Reserva lançada' : tudoConf ? 'Reserva confirmada' : 'Pedido enviado')) + '</h2>' +
       '<div class="numero-pedido"><span>Pedido nº</span><b>' + r.pedido + '</b></div>' +
       '<p style="margin:0">' + (tudoConf
         ? 'As ' + r.total + ' data(s) já estão confirmadas no calendário.'
@@ -1684,12 +1830,14 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       }).join('') + '</tbody></table>' +
       '<div class="acoes">' +
       '<button class="btn primario" data-acao="ver-no-calendario" data-data="' + r.datas[0].data + '">Ver no calendário</button>' +
-      '<button class="btn" data-acao="novo-pedido">Fazer outro pedido</button>' +
+      '<button class="btn" data-acao="novo-pedido">' + (ehAd ? 'Assumir outros meses' : 'Fazer outro pedido') + '</button>' +
       (eraSec ? '<button class="btn ghost" data-ir="secretaria">Voltar para a secretaria</button>' : '') +
       '</div></div>';
     $('#sucessoArea').innerHTML = html;
     $('#sucessoArea').hidden = false;
     $('#formArea').hidden = true;
+    $('#adoraArea').hidden = true;
+    $('#modoReserva').hidden = true;
     window.scrollTo(0, 0);
   }
 
@@ -1703,7 +1851,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     montarRepeticao();
     limparErros();
     $('#sucessoArea').hidden = true;
-    $('#formArea').hidden = false;
+    aplicarModoReserva();
     atualizarForm();
   }
 
@@ -1714,6 +1862,185 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       F.removidas = {};
       montarRepeticao();
     }
+  }
+
+  // ================================================================ ESCALA DA ADORAÇÃO
+  S.modoRes = 'espaco';
+  var A = { meses: {}, ano: null, enviando: false };
+
+  function aplicarModoReserva() {
+    var ativa = !!adCfg().ativa;
+    if (!ativa) S.modoRes = 'espaco';
+    var sucesso = !$('#sucessoArea').hidden;
+    $('#modoReserva').hidden = !ativa || sucesso;
+    $$('[data-modo-res]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-modo-res') === S.modoRes)); });
+    $('#formArea').hidden = sucesso || S.modoRes !== 'espaco';
+    $('#adoraArea').hidden = sucesso || S.modoRes !== 'adoracao';
+    if (!sucesso && S.modoRes === 'adoracao') renderEscala();
+  }
+
+  function abrirEscala(mes) {
+    S.modoRes = 'adoracao';
+    if (mes) { A.meses[mes] = true; A.ano = +mes.slice(0, 4); }
+    if (!$('#sucessoArea').hidden) limparForm(true);
+    irPara('reservar');
+  }
+
+  function anoPadraoEscala() {
+    var a0 = +S.hoje.slice(0, 4), dia = adCfg().dia, restam = 0;
+    for (var m = 1; m <= 12; m++) { var d = isoSeExiste(a0, m, dia); if (d && d >= S.hoje) restam++; }
+    return restam >= 3 ? a0 : a0 + 1;
+  }
+  function pastoralEscala() { var v = $('#aPastoral').value; return v === '__outra' ? $('#aPastoralOutra').value.trim() : v; }
+  function nomeMesCurto(m) { return MESES[+m.slice(5, 7) - 1].slice(0, 3) + '/' + m.slice(0, 4); }
+  function mesesEscolhidos() {
+    var dia = adCfg().dia;
+    return Object.keys(A.meses).filter(function (m) {
+      if (!A.meses[m]) return false;
+      var d = isoSeExiste(+m.slice(0, 4), +m.slice(5, 7), dia);
+      return !!d && (S.modoSec || d >= S.hoje);
+    }).sort();
+  }
+
+  function renderEscala() {
+    var ad = adCfg();
+    if (!A.ano) A.ano = anoPadraoEscala();
+    $('#adoraTitulo').textContent = 'Escala da adoração · todo dia ' + ad.dia;
+    $('#adoraIntro').textContent = 'Todo dia ' + ad.dia + ', a paróquia é responsável por um horário de adoração ao Santíssimo. Local: ' + ad.local +
+      '. Horário: ' + horarioAdoracao().toLowerCase() + '. Escolha a pastoral ou movimento e marque os meses em que vocês podem assumir.';
+    var a0 = +S.hoje.slice(0, 4), anos = [a0, a0 + 1];
+    if (anos.indexOf(A.ano) < 0) anos.push(A.ano);
+    $('#adoraAnos').innerHTML = anos.sort().map(function (a) {
+      return '<button type="button" data-adora-ano="' + a + '" aria-pressed="' + (a === A.ano) + '">' + a + '</button>';
+    }).join('');
+    $('#btnAdora').textContent = S.modoSec ? 'Lançar na escala (confirmado)' : 'Enviar';
+    if (!S.anos[A.ano]) {
+      $('#adoraMeses').innerHTML = '<div class="carregando">Carregando…</div>';
+      var pedido = A.ano;
+      garantirAno(pedido).then(function () { if (A.ano === pedido && S.modoRes === 'adoracao') renderMesesEscala(); },
+        function (e) { $('#adoraMeses').innerHTML = '<p class="alerta erro">' + esc(e.message) + '</p>'; });
+    } else renderMesesEscala();
+    renderResumoEscala();
+  }
+
+  function renderMesesEscala() {
+    if (!S.anos[A.ano]) { renderEscala(); return; }
+    var ano = A.ano, ad = adCfg(), minha = pastoralEscala().toLowerCase();
+    var evs = (S.anos[ano] || []).filter(ehAdoracao);
+    var html = '';
+    for (var m = 1; m <= 12; m++) {
+      var chave = ano + '-' + pad(m), d = isoSeExiste(ano, m, ad.dia);
+      if (!d) {
+        html += '<div class="mes-card bloqueado"><span class="mc-cab"><b>' + cap(MESES[m - 1]) + '</b></span><span class="mc-resp">Não tem dia ' + ad.dia + '</span></div>';
+        continue;
+      }
+      var resp = evs.filter(function (e) { return e.data === d; });
+      var passou = d < S.hoje && !S.modoSec;
+      var jaMinha = !!minha && resp.some(function (e) { return String(e.pastoral).toLowerCase() === minha; });
+      if (jaMinha || passou) delete A.meses[chave];
+      var marcado = !!A.meses[chave];
+      html += '<label class="mes-card' + (passou || jaMinha ? ' bloqueado' : '') + (!resp.length ? ' sem-resp' : '') + (marcado ? ' marcado' : '') + '">' +
+        '<input type="checkbox" value="' + chave + '"' + (marcado ? ' checked' : '') + (passou || jaMinha ? ' disabled' : '') + ' aria-label="' + cap(MESES[m - 1]) + ' de ' + ano + '">' +
+        '<span class="mc-cab"><b>' + cap(MESES[m - 1]) + '</b><span>' + DIAS_C[diaSem(d)] + ', ' + pad(ad.dia) + '/' + pad(m) + '</span></span>' +
+        '<span class="mc-resp">' + (passou ? 'Já passou' : jaMinha ? 'Sua pastoral já está neste mês' : resp.length
+          ? resp.map(function (e) { return esc(e.pastoral) + (e.status === 'Pendente' ? ' <small>(a confirmar)</small>' : ''); }).join(', ')
+          : 'Ainda sem responsável') + '</span></label>';
+    }
+    $('#adoraMeses').innerHTML = html;
+    renderResumoEscala();
+  }
+
+  function renderResumoEscala() {
+    var ms = mesesEscolhidos(), past = pastoralEscala(), ad = adCfg();
+    $('#adoraResumo').innerHTML = '<dl>' +
+      '<dt>Pastoral</dt><dd>' + (past ? esc(past) : '<span class="opc">—</span>') + '</dd>' +
+      '<dt>Meses</dt><dd>' + (ms.length ? esc(ms.map(nomeMesCurto).join(', ')) : '<span class="opc">nenhum marcado</span>') + '</dd>' +
+      '<dt>Dia</dt><dd>' + ad.dia + ' de cada mês</dd>' +
+      '<dt>Horário</dt><dd>' + esc(horarioAdoracao()) + '</dd>' +
+      '<dt>Local</dt><dd>' + esc(ad.local) + '</dd></dl>';
+    $('#adoraDica').textContent = S.modoSec ? 'Entra na escala já confirmado.' :
+      CFG.modo === 'Manual' ? 'Depois de enviar, a secretaria confirma a escala.' : 'A escala entra confirmada na hora.';
+  }
+
+  function enviarEscala(ev) {
+    ev.preventDefault();
+    if (A.enviando) return;
+    var ms = mesesEscolhidos(), erros = [];
+    var dados = { pastoral: pastoralEscala(), responsavel: $('#aResp').value.trim(), telefone: $('#aTel').value.trim(), email: $('#aEmail').value.trim(), obs: $('#aObs').value.trim(), meses: ms };
+    if (!dados.pastoral) erros.push('Escolha a pastoral ou movimento.');
+    if (!dados.responsavel) erros.push('Informe o nome do responsável.');
+    if (!S.modoSec && dados.telefone.replace(/\D/g, '').length < 10) erros.push('Informe o telefone com DDD.');
+    if (dados.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email)) erros.push('O e-mail parece incompleto. Confira ou deixe em branco.');
+    if (!ms.length) erros.push('Marque pelo menos um mês.');
+    var caixa = $('#adoraErro');
+    if (erros.length) { caixa.innerHTML = erros.map(esc).join('<br>'); caixa.hidden = false; return; }
+    caixa.hidden = true;
+    A.enviando = true;
+    emAndamento(S.modoSec ? 'Lançando na escala…' : 'Enviando…', function () {
+      return api('assumirAdoracao', dados, S.modoSec ? S.admin.senha : null);
+    }).then(function (r) {
+      A.enviando = false;
+      A.meses = {};
+      if (dados.telefone) guardar('ultimoTel', dados.telefone);
+      mostrarSucesso(r, dados);
+      atualizarAnos();
+      if (S.admin.senha) S.admin.linhas = null;
+    }, function (e) {
+      A.enviando = false;
+      caixa.textContent = e.message;
+      caixa.hidden = false;
+    });
+  }
+
+  // ---------- secretaria: escala do ano
+  function renderAdoraSec() {
+    if (S.admin.aba !== 'adoracao') return;
+    var ad = adCfg(), ano = S.admin.ano || +S.hoje.slice(0, 4);
+    var linhas = (S.admin.linhas || []).filter(function (l) {
+      return ehAdoracao(l) && l.data.slice(0, 4) === String(ano) && (l.status === 'Pendente' || l.status === 'Confirmado');
+    });
+    var a0 = +S.hoje.slice(0, 4), anos = [a0 - 1, a0, a0 + 1, a0 + 2];
+    if (anos.indexOf(ano) < 0) anos.push(ano);
+    var opcoes = '<option value="">Escolha a pastoral…</option>' + (CFG.pastorais || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+    var nOk = 0, nPend = 0, nVazio = 0, html = '';
+    for (var m = 1; m <= 12; m++) {
+      var d = isoSeExiste(ano, m, ad.dia);
+      if (!d) continue;
+      var resp = linhas.filter(function (l) { return l.data === d; });
+      if (!resp.length) nVazio++;
+      else if (resp.some(function (l) { return l.status === 'Confirmado'; })) nOk++;
+      else nPend++;
+      var mes = ano + '-' + pad(m);
+      html += '<div class="adm-mes' + (resp.length ? '' : ' sem-resp') + '">' +
+        '<div><b>' + cap(MESES[m - 1]) + '</b><br><span class="dica num">' + esc(brMedio(d)) + '</span></div>' +
+        '<div class="am-resp">' + (resp.length ? resp.map(function (l) {
+          return '<span class="am-pessoa"><span class="badge ' + (l.status === 'Pendente' ? 'pend' : 'conf') + '">' + esc(l.pastoral) + (l.status === 'Pendente' ? ' · aguardando' : '') + '</span>' +
+            '<span class="dica">' + esc(l.responsavel || '') + (l.telefone ? ' · ' + esc(l.telefone) : '') + '</span>' +
+            (l.status === 'Pendente' ? '<button class="btn sm ok" data-ad-aprovar="' + esc(l.id) + '">Aprovar</button>' : '') +
+            '<button class="btn sm ghost" data-ad-tirar="' + esc(l.id) + '">Tirar</button></span>';
+        }).join('') : '<span class="badge pend">Sem responsável</span>') + '</div>' +
+        '<div class="am-add"><select data-ad-sel="' + mes + '" aria-label="Pastoral para ' + MESES[m - 1] + '">' + opcoes + '</select>' +
+        '<button class="btn sm" data-ad-add="' + mes + '">Colocar</button></div></div>';
+    }
+    $('#secAdora').innerHTML =
+      '<div class="filtros"><select id="adAno" aria-label="Ano">' + anos.sort().map(function (a) { return '<option value="' + a + '"' + (a === ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div>' +
+      '<p class="meta" style="margin:0 0 6px"><b>' + esc(ad.nome) + '</b> · todo dia ' + ad.dia + ' · ' + esc(horarioAdoracao()) + ' · ' + esc(ad.local) + '</p>' +
+      '<p class="meta" style="margin:0 0 14px">' + nOk + (nOk === 1 ? ' mês' : ' meses') + ' com responsável confirmado · ' + nPend + ' só com pedido aguardando · ' +
+      '<b style="color:' + (nVazio ? 'var(--warn)' : 'var(--ok)') + '">' + nVazio + (nVazio === 1 ? ' mês' : ' meses') + ' sem ninguém</b></p>' +
+      '<div class="adm-meses">' + html + '</div>';
+  }
+
+  function colocarNaEscala(mes) {
+    var sel = $('[data-ad-sel="' + mes + '"]');
+    var pastoral = sel ? sel.value : '';
+    if (!pastoral) { toast('Escolha a pastoral para colocar na escala.', true); return; }
+    emAndamento('Colocando na escala…', function () {
+      return api('assumirAdoracao', { pastoral: pastoral, responsavel: 'Secretaria Paroquial', telefone: '', email: '', obs: '', meses: [mes] }, S.admin.senha).then(function () {
+        mensagemEspera('Atualizando a lista…');
+        atualizarAnos();
+        return carregarSecretaria();
+      });
+    }).then(function () { toast(pastoral + ' entrou na escala de ' + nomeMesCurto(mes) + '.'); }, function (e) { toast(e.message, true); });
   }
 
   // ================================================================ MEU PEDIDO
@@ -1741,7 +2068,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     fecharEdicao();
     if (consultaAtual) consultaAtual.r = r;
     var ativas = r.datas.filter(function (d) { return d.status === 'Pendente' || d.status === 'Confirmado'; });
-    var editaveis = r.datas.filter(function (d) { return podeEditar(d, r.hoje || S.hoje); });
+    var editaveis = r.adoracao ? [] : r.datas.filter(function (d) { return podeEditar(d, r.hoje || S.hoje); });
     var html = '<div class="painel">' + (msgOk ? '<p class="alerta ok-msg" role="status">' + esc(msgOk) + '</p>' : '') +
       '<div><span class="pc-num">Pedido nº ' + r.pedido + '</span><h3>' + esc(r.evento) + '</h3>' +
       '<p class="meta">' + esc(r.pastoral) + ' · ' + esc(r.locais.join(', ')) + ' · ' + esc(r.responsavel) + '</p></div>' +
@@ -1758,7 +2085,8 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
         (editaveis.length ? '<button class="btn primario" data-acao="editar-pedido">Editar pedido</button>' : '') +
         (ativas.length ? '<button class="btn perigo" data-acao="cancelar-marcadas">Cancelar datas marcadas</button>' +
           '<button class="btn ghost" data-acao="marcar-todas">Marcar todas</button>' : '') + '</div>' : '') +
-      '<p class="dica">' + (editaveis.length ? 'Para mudar data, horário, local ou adicionar datas, use “Editar pedido”. ' : '') +
+      '<p class="dica">' + (r.adoracao ? 'Para assumir outros meses da adoração, use “Reservar espaço › Escala da adoração”. ' : '') +
+      (editaveis.length ? 'Para mudar data, horário, local ou adicionar datas, use “Editar pedido”. ' : '') +
       'Dúvidas' + (r.contato ? ': secretaria, ' + esc(r.contato) : ': fale com a secretaria') + '.</p>' +
       '</div>';
     $('#consultaRes').innerHTML = html;
@@ -1824,7 +2152,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   }
 
   function htmlTiposEd(sel) {
-    var tipos = (CFG.tipos || ['Evento']).slice();
+    var tipos = (CFG.tipos || ['Evento']).filter(function (t) { return t !== TIPO_AD; });
     if (sel && tipos.indexOf(sel) < 0) tipos.push(sel);
     return tipos.map(function (t) { return '<option' + (t === sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
   }
@@ -2055,6 +2383,8 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     $$('[data-secaba]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-secaba') === S.admin.aba)); });
     $('#secPendentes').hidden = S.admin.aba !== 'pendentes';
     $('#secTodas').hidden = S.admin.aba !== 'todas';
+    $('#secAdora').hidden = S.admin.aba !== 'adoracao';
+    renderAdoraSec();
     var pend = (S.admin.linhas || []).filter(function (l) { return l.status === 'Pendente'; });
     $('#contPend').textContent = pend.length;
     $('#contPend').hidden = !pend.length;
@@ -2403,6 +2733,15 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     ws.getRow(2).height = 22;
   }
 
+  function linhasAdoraRich(c) {
+    var sem = !c.resp.length;
+    return [
+      { text: '\n' + c.horario + ' ', font: { name: 'Calibri', size: 9, bold: true, color: { argb: OURO } } },
+      { text: c.nome + ': ' + (sem ? 'responsável a definir' : nomesAdora(c, true)), font: { name: 'Calibri', size: 9, bold: !sem, italic: sem, color: { argb: sem ? 'FFA1341D' : 'FF1A2335' } } },
+      { text: ' (' + c.local + ')', font: { name: 'Calibri', size: 8, color: { argb: CINZA } } }
+    ];
+  }
+
   function linhasEventoRich(e) {
     var pend = e.status === 'Pendente';
     var tipo = prefixoTipo(e);
@@ -2463,7 +2802,9 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
         var rich = [{ text: String(partes(dia).d), font: { name: 'Calibri', size: 12, bold: true, color: { argb: fora ? 'FFB0B7C3' : 'FF1A2335' } } }];
         if (!fora) {
           if (o.especiais) especiaisDe(dia).forEach(function (x) { rich.push({ text: '\n' + x.nome, font: { name: 'Calibri', size: 8.5, italic: true, bold: true, color: { argb: OURO } } }); });
-          (evs[dia] || []).forEach(function (e) { rich = rich.concat(linhasEventoRich(e)); });
+          var itM = itensDoDia(dia, evs[dia] || []);
+          if (itM.adora) rich = rich.concat(linhasAdoraRich(itM.adora));
+          itM.normais.forEach(function (e) { rich = rich.concat(linhasEventoRich(e)); });
         }
         c.value = { richText: rich };
         c.alignment = { wrapText: true, vertical: 'top', horizontal: 'left' };
@@ -2500,8 +2841,8 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       c.border = borda();
       var rich = [];
       if (o.especiais) especiaisDe(d).forEach(function (x) { rich.push({ text: (rich.length ? '\n' : '') + x.nome, font: { name: 'Calibri', size: 9, italic: true, bold: true, color: { argb: OURO } } }); });
-      (evs[d] || []).forEach(function (e) {
-        var r = linhasEventoRich(e);
+      var itS = itensDoDia(d, evs[d] || []);
+      (itS.adora ? [linhasAdoraRich(itS.adora)] : []).concat(itS.normais.map(linhasEventoRich)).forEach(function (r) {
         if (!rich.length) r[0].text = r[0].text.replace(/^\n/, '');
         else r[0].text = '\n' + r[0].text;
         r[0].font.size = 10; r[1].font.size = 10; r[2].font.size = 9;
@@ -2540,7 +2881,9 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     var porD = porDia(evs);
     for (var d = ini; d <= fim; d = somaDias(d, 1)) {
       if (o.especiais) especiaisDe(d).forEach(function (x) { linhas.push({ data: d, esp: x.nome }); });
-      (porD[d] || []).forEach(function (e) { linhas.push({ data: d, ev: e }); });
+      var itL = itensDoDia(d, porD[d] || []);
+      if (itL.adora) linhas.push({ data: d, adora: itL.adora });
+      itL.normais.forEach(function (e) { linhas.push({ data: d, ev: e }); });
     }
     var r = 4, ultimaData = null, zebra = false;
     linhas.forEach(function (l) {
@@ -2548,6 +2891,9 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       var p = partes(l.data);
       var vals = l.esp
         ? [new Date(Date.UTC(p.a, p.m - 1, p.d)), DIAS_C[diaSem(l.data)], '', l.esp, 'Data especial', '', '', '', '']
+        : l.adora
+        ? [new Date(Date.UTC(p.a, p.m - 1, p.d)), DIAS_C[diaSem(l.data)], l.adora.horario, l.adora.nome, 'Adoração', l.adora.local,
+          l.adora.resp.length ? nomesAdora(l.adora, true) : 'A definir', '', !l.adora.resp.length ? 'Sem responsável' : l.adora.confirmados.length ? 'Confirmado' : 'A confirmar']
         : [new Date(Date.UTC(p.a, p.m - 1, p.d)), DIAS_C[diaSem(l.data)], horario(l.ev), l.ev.evento, l.ev.tipo, (l.ev.locais || []).join(', '), l.ev.pastoral, l.ev.responsavel || '', l.ev.status === 'Pendente' ? 'A confirmar' : 'Confirmado'];
       var row = ws.getRow(r);
       vals.forEach(function (v, i) {
@@ -2599,7 +2945,24 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       irPara(ir);
       return;
     }
+    if (t.hasAttribute('data-adora')) { abrirAdoracao(t.getAttribute('data-adora')); return; }
     if (t.hasAttribute('data-ev')) { abrirEvento(t.getAttribute('data-ev')); return; }
+    if (t.hasAttribute('data-modo-res')) {
+      S.modoRes = t.getAttribute('data-modo-res');
+      if (!$('#sucessoArea').hidden) limparForm(true); else aplicarModoReserva();
+      return;
+    }
+    if (t.hasAttribute('data-adora-ano')) { A.ano = +t.getAttribute('data-adora-ano'); renderEscala(); return; }
+    if (t.hasAttribute('data-ad-aprovar')) { mudarStatus([t.getAttribute('data-ad-aprovar')], 'Confirmado', '', t); return; }
+    if (t.hasAttribute('data-ad-tirar')) {
+      var idT = t.getAttribute('data-ad-tirar');
+      pedirTexto('Tirar da escala da adoração?', 'Motivo (vai para quem pediu)', 'Tirar da escala', 'perigo', true).then(function (m) {
+        if (m === null) return;
+        mudarStatus([idT], 'Cancelado', m, null);
+      });
+      return;
+    }
+    if (t.hasAttribute('data-ad-add')) { colocarNaEscala(t.getAttribute('data-ad-add')); return; }
     if (t.classList.contains('mais')) { abrirDia(t.getAttribute('data-dia')); return; }
     if (t.hasAttribute('data-vista')) { mudarVista(t.getAttribute('data-vista')); return; }
     if (t.hasAttribute('data-remover')) { F.removidas[t.getAttribute('data-remover')] = true; F.avulsas = F.avulsas.filter(function (d) { return d !== t.getAttribute('data-remover'); }); atualizarForm(); return; }
@@ -2731,6 +3094,21 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     atualizarForm();
   });
   $('#formConsulta').addEventListener('submit', consultar);
+  $('#formAdora').addEventListener('submit', enviarEscala);
+  $('#formAdora').addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.id === 'aPastoral') $('#aPastoralOutra').hidden = t.value !== '__outra';
+    if (t.id === 'aPastoral' || t.id === 'aPastoralOutra') { renderMesesEscala(); return; }
+    if (t.closest('#adoraMeses')) {
+      A.meses[t.value] = t.checked;
+      var card = t.closest('.mes-card');
+      if (card) card.classList.toggle('marcado', t.checked);
+    }
+    renderResumoEscala();
+  });
+  $('#secAdora').addEventListener('change', function (ev) {
+    if (ev.target.id === 'adAno') { S.admin.ano = +ev.target.value; carregarSecretaria(); }
+  });
   $('#consultaRes').addEventListener('change', function (ev) {
     if (!ED) return;
     var t = ev.target;
@@ -2776,6 +3154,13 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     valorSelect($('#fPastoral'), '<option value="">Todas as pastorais</option>' + (CFG.pastorais || []).map(function (p) { return '<option>' + esc(p) + '</option>'; }).join(''));
     if (!F.tocado) montarForm();
     montarFiltrosTodas();
+    var ad = adCfg();
+    valorSelect($('#aPastoral'), '<option value="">Escolha…</option>' + (CFG.pastorais || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') +
+      '<option value="__outra">Outra (escrever o nome)</option>');
+    $('#linkCopiarAdora').hidden = !ad.ativa;
+    $('#secAbaAdora').hidden = !ad.ativa;
+    $('#secAbaAdora').textContent = 'Adoração (dia ' + ad.dia + ')';
+    if (!ad.ativa && S.admin.aba === 'adoracao') S.admin.aba = 'pendentes';
   }
 
   function receberDados(boot, doCache) {
@@ -2794,6 +3179,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     if (pg === 'formulario' || pg === 'reserva') pg = 'reservar';
     if (pg === 'meupedido' || pg === 'pedido') pg = 'meu-pedido';
     if (pg === 'admin') pg = 'secretaria';
+    if (pg === 'adoracao' || pg === 'escala') { S.modoRes = 'adoracao'; pg = 'reservar'; }
     return pg || 'calendario';
   }
 
