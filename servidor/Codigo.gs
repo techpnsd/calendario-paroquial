@@ -82,7 +82,9 @@ const ST = {
 };
 const LISTA_STATUS = [ST.PENDENTE, ST.CONFIRMADO, ST.RECUSADO, ST.CANCELADO];
 
-const TIPOS = ['Evento', 'Preparação / montagem', 'Ensaio', 'Desmontagem / limpeza'];
+const TIPO_ADORACAO = 'Adoração';
+const TIPOS = ['Evento', 'Preparação / montagem', 'Ensaio', 'Desmontagem / limpeza', TIPO_ADORACAO];
+const MESES_CURTOS_ = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const DIA_INTEIRO = 'Dia inteiro';
 
@@ -110,7 +112,17 @@ const CONFIG_PADRAO = [
   ['Contato da secretaria', '',
     'Telefone ou WhatsApp da secretaria. Aparece no rodapé e na tela "Meu pedido".'],
   ['Endereço do site', '',
-    'Endereço do calendário no GitHub Pages (ex.: https://paroquiadasdores.github.io/calendario/). Usado nos links dos e-mails.']
+    'Endereço do calendário no GitHub Pages (ex.: https://paroquiadasdores.github.io/calendario/). Usado nos links dos e-mails.'],
+  ['Adoração: ativa', 'Sim',
+    'Sim: o calendário mostra todo mês o compromisso fixo da adoração e o site oferece a "Escala da adoração" para as pastorais escolherem os meses. Não: esconde.'],
+  ['Adoração: nome', 'Adoração ao Santíssimo',
+    'Como o compromisso aparece no calendário e nas planilhas.'],
+  ['Adoração: local', 'Santuário Santíssimo Sacramento',
+    'Onde acontece a adoração.'],
+  ['Adoração: dia do mês', '16',
+    'Dia fixo de todo mês em que a paróquia é responsável pela adoração.'],
+  ['Adoração: horário', '',
+    'Horário da paróquia no santuário, por exemplo 15:00–16:00. Enquanto estiver vazio, o site mostra "horário a definir".']
 ];
 
 const LOCAIS_PADRAO = [
@@ -150,6 +162,7 @@ const ACOES_ = {
   consultarPedido: consultarPedido,
   cancelarPedido: cancelarPedido,
   editarPedido: editarPedido,
+  assumirAdoracao: assumirAdoracao,
   entrarSecretaria: entrarSecretaria,
   listarSecretaria: listarSecretaria,
   alterarStatus: alterarStatus,
@@ -399,6 +412,9 @@ function editarPedido(numero, telefone, mudancas) {
   try {
     const base = lerReservas_();
     const linhas = linhasDoPedido_(base.linhas, numero, telefone);
+    if (linhas.some(function (l) { return l.tipo === TIPO_ADORACAO; })) {
+      erro_('Pedidos da escala da adoração não são editados por aqui. Para sair de um mês, cancele a data; para assumir outros meses, use a Escala da adoração.');
+    }
     l0 = linhas[0];
     n = l0.pedido;
     const hoje = hojeIso_();
@@ -522,6 +538,51 @@ function editarPedido(numero, telefone, mudancas) {
       linkHtml_(cfg, 'Abrir a área da secretaria', 'secretaria'));
   }
   return { pedido: pedidoParaSolicitante_(atual, cfg), resumo: resumo };
+}
+
+/**
+ * Uma pastoral assume a adoração do dia fixo (ex.: todo dia 16) em um ou mais meses.
+ * dados = { pastoral, responsavel, telefone, email, obs, meses: ['2027-01', '2027-05', ...] }
+ * Cada mês vira uma linha na aba Reservas (Tipo "Adoração"). Mais de uma pastoral
+ * pode ficar com o mesmo mês; a mesma pastoral não entra duas vezes no mesmo mês.
+ * A situação segue o modo de aprovação (com a senha da secretaria, entra confirmada).
+ */
+function assumirAdoracao(dados, senhaSecretaria) {
+  const cfg = lerConfig_();
+  const ad = cfg.adoracao;
+  if (!ad.ativa) erro_('A escala da adoração está desligada (aba Configurações).');
+  dados = dados || {};
+  const meses = (Array.isArray(dados.meses) ? dados.meses : []).map(String)
+    .filter(function (m, i, a) { return /^\d{4}-\d{2}$/.test(m) && a.indexOf(m) === i; }).sort();
+  if (!meses.length) erro_('Marque pelo menos um mês.');
+  if (meses.length > 24) erro_('Marque no máximo 24 meses de uma vez.');
+  const pastoral = limparTexto_(dados.pastoral, 100);
+  if (!pastoral) erro_('Informe a pastoral ou movimento.');
+  const nomeMes = function (m) { return MESES_CURTOS_[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4); };
+  const datas = meses.map(function (m) {
+    const data = isoValido_(+m.slice(0, 4), +m.slice(5, 7), ad.dia);
+    if (!data) erro_(nomeMes(m) + ' não tem dia ' + ad.dia + '.');
+    return { data: data, tipo: TIPO_ADORACAO, diaInteiro: !ad.inicio, inicio: ad.inicio, fim: ad.fim };
+  });
+  const k = chave_(pastoral);
+  const ja = lerReservas_().linhas.filter(function (l) {
+    return l.tipo === TIPO_ADORACAO && (l.status === ST.PENDENTE || l.status === ST.CONFIRMADO) && chave_(l.pastoral) === k;
+  }).map(function (l) { return l.data; });
+  const repetidos = datas.filter(function (d) { return ja.indexOf(d.data) >= 0; });
+  if (repetidos.length) {
+    erro_(pastoral + ' já está na escala de ' + repetidos.map(function (d) { return nomeMes(d.data.slice(0, 7)); }).join(', ') + '. Desmarque esse mês.');
+  }
+  return enviarPedido({
+    pastoral: pastoral,
+    responsavel: dados.responsavel,
+    telefone: dados.telefone,
+    email: dados.email,
+    obs: dados.obs,
+    evento: ad.nome,
+    locais: [ad.local],
+    repeticao: 'Escala da adoração: ' + meses.map(nomeMes).join(', '),
+    datas: datas
+  }, senhaSecretaria);
 }
 
 // ------------------------------------------------------ área da secretaria
@@ -1047,6 +1108,7 @@ function normalizarTipo_(s) {
   if (k.indexOf('prepar') === 0 || k.indexOf('mont') === 0 || k.indexOf('arrum') === 0) return TIPOS[1];
   if (k.indexOf('ensai') === 0) return TIPOS[2];
   if (k.indexOf('desmont') === 0 || k.indexOf('limp') === 0) return TIPOS[3];
+  if (k.indexOf('adora') === 0) return TIPO_ADORACAO;
   if (k.indexOf('evento') === 0) return TIPOS[0];
   return limparTexto_(s, 60);
 }
@@ -1119,6 +1181,15 @@ function lerConfig_() {
     });
   }
 
+  // adoração: horário "15:00–16:00", "15h às 16h", "15h30-16h30"…
+  const tempos = (String(val('Adoração: horário') || '').match(/\d{1,2}\s*[:hH]\s*\d{0,2}/g) || []).map(lerHora_).filter(Boolean);
+  let adIni = tempos[0] || '', adFim = tempos[1] || '';
+  if (adIni && (!adFim || minutos_(adFim) <= minutos_(adIni))) {
+    const f = Math.min(minutos_(adIni) + 60, 23 * 60 + 59);
+    adFim = pad2_(Math.floor(f / 60)) + ':' + pad2_(f % 60);
+  }
+  const adDia = Math.min(Math.max(parseInt(val('Adoração: dia do mês'), 10) || 16, 1), 31);
+
   return {
     nomeParoquia: val('Nome da paróquia') || 'Paróquia',
     titulo: val('Título do calendário') || 'Calendário Paroquial',
@@ -1131,6 +1202,14 @@ function lerConfig_() {
     aviso: val('Aviso no formulário'),
     contato: val('Contato da secretaria'),
     site: val('Endereço do site'),
+    adoracao: {
+      ativa: sim('Adoração: ativa'),
+      nome: val('Adoração: nome') || 'Adoração ao Santíssimo',
+      local: limparTexto_(val('Adoração: local'), 80).replace(/[,;]/g, ' ') || 'Santuário',
+      dia: adDia,
+      inicio: adIni,
+      fim: adFim
+    },
     locais: locais,
     pastorais: pastorais,
     datasEspeciais: datas
@@ -1149,6 +1228,7 @@ function configPublica_(cfg) {
     locais: cfg.locais,
     pastorais: cfg.pastorais,
     datasEspeciais: cfg.datasEspeciais,
+    adoracao: cfg.adoracao,
     tipos: TIPOS,
     secretariaAtiva: !!cfg.senha
   };
@@ -1225,10 +1305,12 @@ function calcularConflitos_(datas, locais, linhas, cfg, ignorarIds, ignorarPedid
   const porData = {};
   linhas.forEach(function (l) {
     if (l.status !== ST.PENDENTE && l.status !== ST.CONFIRMADO) return;
+    if (l.tipo === TIPO_ADORACAO) return;
     if (ignorarIds && ignorarIds.indexOf(l.id) >= 0) return;
     (porData[l.data] = porData[l.data] || []).push(l);
   });
   return datas.map(function (d) {
+    if (d.tipo === TIPO_ADORACAO) return [];
     const meus = (locais || d.locais || []).filter(function (x) { return localVerifica_(x, cfg); }).map(chave_);
     if (!meus.length) return [];
     const out = [];
@@ -1341,6 +1423,7 @@ function pedidoParaSolicitante_(linhas, cfg) {
     repeticao: l0.repeticao,
     enviado: l0.enviado,
     contato: cfg.contato,
+    adoracao: linhas.some(function (l) { return l.tipo === TIPO_ADORACAO; }),
     datas: linhas.slice().sort(ordenarEventos_).map(function (l) {
       return {
         id: l.id || ('L' + l.linha), data: l.data, tipo: l.tipo, diaInteiro: l.diaInteiro, inicio: l.inicio, fim: l.fim,
