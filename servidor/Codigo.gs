@@ -83,7 +83,10 @@ const ST = {
 const LISTA_STATUS = [ST.PENDENTE, ST.CONFIRMADO, ST.RECUSADO, ST.CANCELADO];
 
 const TIPO_ADORACAO = 'Adoração';
-const TIPOS = ['Evento', 'Preparação / montagem', 'Ensaio', 'Desmontagem / limpeza', TIPO_ADORACAO];
+const TIPO_ATIVIDADE = 'Aula / atividade';
+const TIPOS = ['Evento', 'Preparação / montagem', 'Ensaio', 'Desmontagem / limpeza', TIPO_ADORACAO, TIPO_ATIVIDADE];
+const GRUPO_ATIVIDADES = 'Aulas e atividades'; // vai na coluna "Pastoral / Movimento" das aulas e atividades semanais
+const LIMITE_DATAS = 400;                     // datas por pedido (uma atividade 3x por semana o ano todo dá ~156)
 const MESES_CURTOS_ = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const DIA_INTEIRO = 'Dia inteiro';
@@ -163,6 +166,7 @@ const ACOES_ = {
   cancelarPedido: cancelarPedido,
   editarPedido: editarPedido,
   assumirAdoracao: assumirAdoracao,
+  alterarAtividade: alterarAtividade,
   entrarSecretaria: entrarSecretaria,
   listarSecretaria: listarSecretaria,
   alterarStatus: alterarStatus,
@@ -403,7 +407,7 @@ function editarPedido(numero, telefone, mudancas) {
   const p = validarDadosPedido_(mudancas, false);
   const lista = Array.isArray(mudancas.datas) ? mudancas.datas : [];
   const remover = (Array.isArray(mudancas.remover) ? mudancas.remover : []).map(String);
-  if (lista.length > 300) erro_('São muitas datas em um pedido só (máximo 300).');
+  if (lista.length > LIMITE_DATAS) erro_('São muitas datas em um pedido só (máximo ' + LIMITE_DATAS + ').');
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -534,6 +538,125 @@ function editarPedido(numero, telefone, mudancas) {
     avisarSecretaria_(cfg, 'Pedido nº ' + n + ' alterado pelo solicitante: ' + p.evento,
       '<p><b>' + esc_(p.responsavel) + '</b> alterou o pedido nº ' + n + ' (' + esc_(p.evento) + '):</p>' +
       '<ul style="padding-left:20px">' + mudou.map(function (m) { return '<li>' + esc_(m) + '</li>'; }).join('') + '</ul>' +
+      (resumo.pendentes ? '<p><b>' + resumo.pendentes + ' data(s) aguardam aprovação.</b></p>' : '') +
+      linkHtml_(cfg, 'Abrir a área da secretaria', 'secretaria'));
+  }
+  return { pedido: pedidoParaSolicitante_(atual, cfg), resumo: resumo };
+}
+
+/**
+ * Aula ou atividade semanal: o coordenador muda dias, horários, período ou local
+ * (número + telefone). dados = { evento, responsavel, telefone, email, obs, locais,
+ * repeticao, desde: 'aaaa-mm-dd', datas: [{data, inicio, fim}] } com TODAS as datas
+ * desejadas a partir de "desde". Datas iguais às atuais (mesmo dia, horário e local)
+ * continuam como estão; as que saíram são canceladas; as novas seguem o modo de
+ * aprovação. Datas antes de "desde" (e as que já passaram) não mudam.
+ */
+function alterarAtividade(numero, telefone, dados) {
+  const cfg = lerConfig_();
+  dados = dados || {};
+  const p = validarDadosPedido_(Object.assign({}, dados, { pastoral: limparTexto_(dados.pastoral, 100) || GRUPO_ATIVIDADES }), false);
+  const hoje = hojeIso_();
+  let desde = paraIso_(dados.desde, tz_()) || hoje;
+  if (desde < hoje) desde = hoje;
+  const lista = Array.isArray(dados.datas) ? dados.datas : [];
+  if (lista.length > LIMITE_DATAS) erro_('São muitas datas em um pedido só (máximo ' + LIMITE_DATAS + '). Encurte o período.');
+  const desejadas = [], vistas = {};
+  lista.forEach(function (d) {
+    const nd = normalizarDataPedido_(Object.assign({}, d, { tipo: TIPO_ATIVIDADE }), false, false);
+    const k = nd.data + '|' + horarioTexto_(nd);
+    if (nd.data < desde || vistas[k]) return;
+    vistas[k] = true;
+    desejadas.push(nd);
+  });
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let resumo, n;
+  try {
+    const base = lerReservas_();
+    const linhas = linhasDoPedido_(base.linhas, numero, telefone);
+    if (!linhas.some(function (l) { return l.tipo === TIPO_ATIVIDADE; })) erro_('Este pedido não é de aula ou atividade semanal. Use "Editar pedido".');
+    const l0 = linhas[0];
+    n = l0.pedido;
+    const locaisTxt = p.locais.join(', ');
+    const ativa = function (l) { return (l.status === ST.PENDENTE || l.status === ST.CONFIRMADO) && l.data >= desde; };
+    const chaveL = function (l) { return l.data + '|' + horarioTexto_(l) + '|' + l.locais.join(', '); };
+    const chaveD = function (d) { return d.data + '|' + horarioTexto_(d) + '|' + locaisTxt; };
+    const atuais = {}, queridas = {};
+    linhas.filter(ativa).forEach(function (l) { atuais[chaveL(l)] = l; });
+    desejadas.forEach(function (d) { queridas[chaveD(d)] = d; });
+    const sair = linhas.filter(function (l) { return ativa(l) && !queridas[chaveL(l)]; });
+    const entrar = desejadas.filter(function (d) { return !atuais[chaveD(d)]; });
+    const conflitos = calcularConflitos_(entrar, p.locais, base.linhas, cfg, linhas.map(function (l) { return l.id; }), null);
+    const statusPara = function (temConflito) {
+      if (cfg.modo === MODO.AUTO) return ST.CONFIRMADO;
+      if (cfg.modo === MODO.SEM_CONFLITO && !temConflito) return ST.CONFIRMADO;
+      return ST.PENDENTE;
+    };
+    const agora = new Date();
+    const quando = Utilities.formatDate(agora, tz_(), 'dd/MM/yyyy');
+    const TEXTO = [[COL.EVENTO, 'evento'], [COL.RESPONSAVEL, 'responsavel'], [COL.TELEFONE, 'telefone'], [COL.EMAIL, 'email'], [COL.OBS, 'obs']];
+    let textos = false;
+    TEXTO.forEach(function (t) { if (String(l0[t[1]] || '') !== String(p[t[1]] || '')) textos = true; });
+    const repeticao = p.repeticao || l0.repeticao;
+
+    linhas.forEach(function (l) {
+      const campos = {};
+      TEXTO.forEach(function (t) { if (String(l[t[1]] || '') !== String(p[t[1]] || '')) campos[t[0]] = p[t[1]]; });
+      if (repeticao && l.repeticao !== repeticao) campos[COL.REPETICAO] = repeticao;
+      if (sair.indexOf(l) >= 0) {
+        campos[COL.STATUS] = ST.CANCELADO;
+        campos[COL.OBS_SECRETARIA] = juntarObs_(l.obsSecretaria, 'Removida ao alterar os horários em ' + quando);
+      }
+      if (Object.keys(campos).length) {
+        campos[COL.ATUALIZADO] = agora;
+        escreverCampos_(base, l.linha, campos);
+      }
+    });
+
+    let pendentes = 0;
+    const novasLinhas = entrar.map(function (nd, i) {
+      const st = statusPara(conflitos[i].length > 0);
+      if (st === ST.PENDENTE) pendentes++;
+      const campos = {};
+      campos[COL.DATA] = nd.data;
+      campos[COL.INICIO] = nd.diaInteiro ? DIA_INTEIRO : nd.inicio;
+      campos[COL.FIM] = nd.diaInteiro ? '' : nd.fim;
+      campos[COL.EVENTO] = p.evento;
+      campos[COL.TIPO] = TIPO_ATIVIDADE;
+      campos[COL.PASTORAL] = l0.pastoral || p.pastoral;
+      campos[COL.LOCAL] = locaisTxt;
+      campos[COL.STATUS] = st;
+      campos[COL.RESPONSAVEL] = p.responsavel;
+      campos[COL.TELEFONE] = p.telefone;
+      campos[COL.EMAIL] = p.email;
+      campos[COL.OBS] = p.obs;
+      campos[COL.PEDIDO] = n;
+      campos[COL.REPETICAO] = repeticao;
+      campos[COL.ENVIADO] = agora;
+      campos[COL.ATUALIZADO] = agora;
+      campos[COL.OBS_SECRETARIA] = 'Incluída ao alterar os horários em ' + quando;
+      campos[COL.ID] = novoId_();
+      return montarLinha_(base, campos);
+    });
+    acrescentarLinhas_(base.sh, novasLinhas);
+
+    resumo = { mantidas: desejadas.length - entrar.length, novas: entrar.length, canceladas: sair.length, pendentes: pendentes, textos: textos };
+    if (resumo.novas || resumo.canceladas || textos) {
+      registrarHistorico_(n, 'Horários alterados pelo solicitante',
+        resumo.novas + ' data(s) nova(s), ' + resumo.canceladas + ' removida(s), ' + resumo.mantidas + ' mantida(s) · ' + repeticao, p.responsavel);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  const atual = lerReservas_().linhas.filter(function (l) { return l.pedido === n; });
+  if (resumo.novas || resumo.canceladas || resumo.textos) {
+    avisarSecretaria_(cfg, 'Pedido nº ' + n + ' (atividade semanal) alterado: ' + p.evento,
+      '<p><b>' + esc_(p.responsavel) + '</b> alterou os dias e horários do pedido nº ' + n + ' (' + esc_(p.evento) + ').</p>' +
+      '<p>' + esc_(p.repeticao || '') + '</p>' +
+      '<ul style="padding-left:20px"><li>' + resumo.novas + ' data(s) nova(s)</li><li>' + resumo.canceladas + ' data(s) removida(s)</li><li>' + resumo.mantidas + ' data(s) sem mudança</li></ul>' +
       (resumo.pendentes ? '<p><b>' + resumo.pendentes + ' data(s) aguardam aprovação.</b></p>' : '') +
       linkHtml_(cfg, 'Abrir a área da secretaria', 'secretaria'));
   }
@@ -1109,6 +1232,7 @@ function normalizarTipo_(s) {
   if (k.indexOf('ensai') === 0) return TIPOS[2];
   if (k.indexOf('desmont') === 0 || k.indexOf('limp') === 0) return TIPOS[3];
   if (k.indexOf('adora') === 0) return TIPO_ADORACAO;
+  if (k.indexOf('aula') === 0 || k.indexOf('ativid') === 0 || k.indexOf('curso') === 0) return TIPO_ATIVIDADE;
   if (k.indexOf('evento') === 0) return TIPOS[0];
   return limparTexto_(s, 60);
 }
@@ -1229,6 +1353,7 @@ function configPublica_(cfg) {
     pastorais: cfg.pastorais,
     datasEspeciais: cfg.datasEspeciais,
     adoracao: cfg.adoracao,
+    grupoAtividades: GRUPO_ATIVIDADES,
     tipos: TIPOS,
     secretariaAtiva: !!cfg.senha
   };
@@ -1370,7 +1495,7 @@ function validarPedido_(p, ehSecretaria, cfg) {
   const o = validarDadosPedido_(p, ehSecretaria);
   const lista = Array.isArray(p.datas) ? p.datas : [];
   if (!lista.length) erro_('Escolha pelo menos uma data.');
-  if (lista.length > 300) erro_('São muitas datas em um pedido só (máximo 300). Divida em mais de um pedido.');
+  if (lista.length > LIMITE_DATAS) erro_('São muitas datas em um pedido só (máximo ' + LIMITE_DATAS + '). Divida em mais de um pedido, por exemplo um por semestre.');
   const vistos = {};
   o.datas = [];
   lista.forEach(function (d) {
@@ -1424,6 +1549,7 @@ function pedidoParaSolicitante_(linhas, cfg) {
     enviado: l0.enviado,
     contato: cfg.contato,
     adoracao: linhas.some(function (l) { return l.tipo === TIPO_ADORACAO; }),
+    atividade: linhas.some(function (l) { return l.tipo === TIPO_ATIVIDADE; }),
     datas: linhas.slice().sort(ordenarEventos_).map(function (l) {
       return {
         id: l.id || ('L' + l.linha), data: l.data, tipo: l.tipo, diaInteiro: l.diaInteiro, inicio: l.inicio, fim: l.fim,
@@ -1514,13 +1640,15 @@ function avisarSecretaria_(cfg, assunto, corpo) {
 }
 
 function listaDatasHtml_(datas) {
-  return '<ul style="padding-left:20px">' + datas.map(function (d) {
+  const MAX = 25;
+  const resto = datas.length - MAX;
+  return '<ul style="padding-left:20px">' + datas.slice(0, MAX).map(function (d) {
     return '<li><b>' + dataBr_(d.data) + '</b> · ' + esc_(horarioTexto_(d)) + ' · ' + esc_(d.tipo) +
       (d.locais && d.locais.length ? ' · ' + esc_(d.locais.join(', ')) : '') +
       (d.status ? ' — <i>' + esc_(d.status === ST.PENDENTE ? 'aguardando aprovação' : d.status.toLowerCase()) + '</i>' : '') +
       (d.conflitos && d.conflitos.length ? ' <span style="color:#a4441c">⚠ conflito com: ' + esc_(d.conflitos.map(function (c) { return c.evento; }).join(', ')) + '</span>' : '') +
       '</li>';
-  }).join('') + '</ul>';
+  }).join('') + (resto > 0 ? '<li>… e mais ' + resto + ' data(s). Veja tudo na planilha ou na área da secretaria.</li>' : '') + '</ul>';
 }
 
 function resumoPedidoHtml_(p, datas) {
