@@ -395,6 +395,9 @@ details.mais-datas summary { cursor: pointer; font-weight: 600; color: var(--lin
 .ed-linha.removida input, .ed-linha.removida select, .ed-linha.removida .check { opacity: .55; text-decoration: line-through; }
 .ed-linha.invalida { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }
 .ed-conf { flex-basis: 100%; font-size: 14px; color: var(--warn); }
+.ed-local { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; }
+.ed-local .ed-loc-chips { flex-basis: 100%; }
+.ed-local .chip-op span { min-height: 36px; padding: 5px 12px; font-size: 14px; }
 .alerta.ok-msg { background: var(--ok-soft); color: var(--ok); }
 @media (max-width: 700px) { .ed-acoes { margin-left: 0; width: 100%; justify-content: space-between; } }
 .filtros select, .filtros input { width: auto; flex: 1 1 150px; max-width: 260px; }
@@ -2488,7 +2491,8 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       r.datas.map(function (d) {
         var ativa = d.status === 'Pendente' || d.status === 'Confirmado';
         return '<tr>' + (ativas.length ? '<td>' + (ativa ? '<input type="checkbox" class="cCanc" value="' + esc(d.id) + '" aria-label="Marcar ' + esc(brLongo(d.data)) + '" style="width:20px;height:20px">' : '') + '</td>' : '') +
-          '<td class="num"><b>' + esc(brMedio(d.data)) + '</b>' + (d.tipo !== 'Evento' ? '<br><span class="dica">' + esc(d.tipo) + '</span>' : '') + '</td>' +
+          '<td class="num"><b>' + esc(brMedio(d.data)) + '</b>' + (d.tipo !== 'Evento' ? '<br><span class="dica">' + esc(d.tipo) + '</span>' : '') +
+          (d.locais && d.locais.join(', ') !== (r.locais || []).join(', ') ? '<br><span class="dica">' + esc(d.locais.join(', ')) + '</span>' : '') + '</td>' +
           '<td class="num">' + esc(horario(d)) + '</td>' +
           '<td><span class="badge ' + ST_CLASSE[d.status] + '">' + esc(ST_ROTULO[d.status]) + '</span>' +
           (d.obsSecretaria ? '<br><span class="dica">' + esc(d.obsSecretaria) + '</span>' : '') + '</td></tr>';
@@ -2519,7 +2523,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       hoje: hoje,
       ids: r.datas.map(function (d) { return d.id; }),
       linhas: r.datas.filter(function (d) { return podeEditar(d, hoje); }).map(function (d) {
-        return { id: d.id, data: d.data, diaInteiro: d.diaInteiro, inicio: d.inicio || '19:00', fim: d.fim || '21:00', tipo: d.tipo, status: d.status, remover: false };
+        return { id: d.id, data: d.data, diaInteiro: d.diaInteiro, inicio: d.inicio || '19:00', fim: d.fim || '21:00', tipo: d.tipo, status: d.status, remover: false, locais: (d.locais || r.locais || []).slice() };
       }),
       timer: null, seq: 0
     };
@@ -2527,7 +2531,10 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     var pastorais = (CFG.pastorais || []).slice();
     var outra = !!r.pastoral && pastorais.indexOf(r.pastoral) < 0;
     var locaisOp = (CFG.locais || []).map(function (l) { return l.nome; });
-    (r.locais || []).forEach(function (x) { if (locaisOp.indexOf(x) < 0) locaisOp.push(x); });
+    var locaisUsados = [];
+    ED.linhas.concat([{ locais: r.locais || [] }]).forEach(function (l) { (l.locais || []).forEach(function (x) { if (locaisUsados.indexOf(x) < 0) locaisUsados.push(x); }); });
+    locaisUsados.forEach(function (x) { if (locaisOp.indexOf(x) < 0) locaisOp.push(x); });
+    ED.locaisOp = locaisOp;
     var aviso = {
       'Automática': 'As mudanças valem na hora.',
       'Automática sem conflito': 'Datas alteradas são confirmadas na hora se o local estiver livre. Se houver conflito, aguardam a secretaria.'
@@ -2544,9 +2551,12 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       '<div class="linha2"><div class="campo"><label for="pTel">Telefone / WhatsApp</label><input type="tel" id="pTel" inputmode="tel" value="' + esc(r.telefone) + '">' +
       '<p class="dica">É com ele que você consulta este pedido.</p></div>' +
       '<div class="campo"><label for="pEmail">E-mail <span class="opc">(opcional)</span></label><input type="email" id="pEmail" value="' + esc(r.email) + '"></div></div>' +
-      '<div class="campo"><span class="label" id="lblPLocais">Local</span><div class="chips-check" id="pLocais" role="group" aria-labelledby="lblPLocais">' +
+      '<div class="campo"><span class="label" id="lblPLocais">Local de todas as datas</span>' +
+      '<p class="dica">Mudar aqui troca o local de todas as datas. Para usar um local diferente em alguma data, toque em “trocar” na própria data, lá embaixo.</p>' +
+      '<div class="chips-check" id="pLocais" role="group" aria-labelledby="lblPLocais">' +
       locaisOp.map(function (x, i) {
-        return '<label class="chip-op" style="--c:' + corLocal(x) + '"><input type="checkbox" id="pLoc' + i + '" value="' + esc(x) + '"' + ((r.locais || []).indexOf(x) >= 0 ? ' checked' : '') + '><span>' + esc(x) + '</span></label>';
+        var todas = ED.linhas.length && ED.linhas.every(function (l) { return l.locais.indexOf(x) >= 0; });
+        return '<label class="chip-op" style="--c:' + corLocal(x) + '"><input type="checkbox" id="pLoc' + i + '" value="' + esc(x) + '"' + ((ED.linhas.length ? todas : (r.locais || []).indexOf(x) >= 0) ? ' checked' : '') + '><span>' + esc(x) + '</span></label>';
       }).join('') + '</div></div>' +
       '<div class="campo"><label for="pObs">Observações para a secretaria <span class="opc">(opcional)</span></label><textarea id="pObs" rows="3" maxlength="1500">' + esc(r.obs) + '</textarea></div>' +
       '<div class="campo"><span class="label">Datas</span><div class="ed-datas" id="pDatas"></div>' +
@@ -2583,6 +2593,11 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
         '<span class="ed-acoes"><span class="badge ' + (l.remover ? 'canc' : l.id ? ST_CLASSE[l.status] : 'tipo') + '">' +
         (l.remover ? 'Será cancelada' : l.id ? esc(ST_ROTULO[l.status]) : 'Data nova') + '</span>' +
         '<button type="button" class="btn sm ghost" data-ed-remover="' + i + '">' + (l.remover ? 'Desfazer' : 'Tirar') + '</button></span>' +
+        '<div class="ed-local"><span class="dica">Local:</span> <b class="ed-loc-txt">' + (l.locais.length ? esc(l.locais.join(', ')) : '<span style="color:var(--bad)">nenhum</span>') + '</b>' +
+        (l.remover ? '' : '<button type="button" class="link-btn" data-ed-local="' + i + '" aria-expanded="' + !!l.abrirLocal + '">' + (l.abrirLocal ? 'pronto' : 'trocar') + '</button>') +
+        '<div class="chips-check ed-loc-chips"' + (l.abrirLocal && !l.remover ? '' : ' hidden') + '>' + (ED.locaisOp || []).map(function (x, k) {
+          return '<label class="chip-op" style="--c:' + corLocal(x) + '"><input type="checkbox" class="ed-loc" id="edLoc' + i + '_' + k + '" value="' + esc(x) + '"' + (l.locais.indexOf(x) >= 0 ? ' checked' : '') + off + '><span>' + esc(x) + '</span></label>';
+        }).join('') + '</div></div>' +
         '<span class="ed-conf" hidden></span></div>';
     }).join('') || '<p class="meta">Nenhuma data. Use “Adicionar data”.</p>';
     mostrarConflitosEdicao();
@@ -2597,6 +2612,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       l.inicio = $('.ed-ini', el).value;
       l.fim = $('.ed-fim', el).value;
       l.tipo = $('.ed-tipo', el).value;
+      l.locais = $$('.ed-loc:checked', el).map(function (i) { return i.value; });
     });
   }
   function dadosEdicao() {
@@ -2633,9 +2649,9 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     clearTimeout(ED.timer);
     lerEdicao();
     var dispo = $('#pDispo');
+    var alvo = ED.linhas.filter(function (l) { return !l.remover && valido(l.data) && l.locais.length; });
     var locais = dadosEdicao().locais;
-    var alvo = ED.linhas.filter(function (l) { return !l.remover && valido(l.data); });
-    if (!alvo.length || !locais.length) { dispo.hidden = true; return; }
+    if (!alvo.length) { dispo.hidden = true; return; }
     dispo.hidden = false;
     dispo.className = 'dispo info';
     dispo.textContent = 'Conferindo se os locais estão livres…';
@@ -2644,7 +2660,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
       var seq = ++ED.seq, meu = ED;
       api('verificarConflitos', {
         locais: locais, ignorarIds: ED.ids,
-        datas: alvo.map(function (l) { return { data: l.data, diaInteiro: l.diaInteiro, inicio: l.inicio, fim: l.fim }; })
+        datas: alvo.map(function (l) { return { data: l.data, diaInteiro: l.diaInteiro, inicio: l.inicio, fim: l.fim, locais: l.locais }; })
       }).then(function (lista) {
         if (ED !== meu || seq !== ED.seq) return;
         alvo.forEach(function (l, i) { l.conf = lista[i] || []; });
@@ -2663,16 +2679,19 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   function salvarEdicao() {
     lerEdicao();
     var d = dadosEdicao(), erros = [];
-    var msgDatas = 'Confira as datas marcadas em vermelho: a data precisa ser de hoje em diante e o término depois do início.';
+    var msgDatas = 'Confira as datas marcadas em vermelho: a data precisa ser de hoje em diante, o término depois do início e ter pelo menos um local.';
     if (!d.evento) erros.push('Informe o nome do evento.');
     if (!d.pastoral) erros.push('Informe a pastoral ou movimento.');
     if (!d.responsavel) erros.push('Informe o nome do responsável.');
     if (d.telefone.replace(/\D/g, '').length < 10) erros.push('Informe o telefone com DDD.');
     if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) erros.push('O e-mail parece incompleto. Confira ou deixe em branco.');
+    var usados = [];
+    ED.linhas.forEach(function (l) { if (!l.remover) l.locais.forEach(function (x) { if (usados.indexOf(x) < 0) usados.push(x); }); });
+    if (usados.length) d.locais = usados;
     if (!d.locais.length) erros.push('Marque pelo menos um local.');
     $$('#pDatas .ed-linha').forEach(function (el) {
       var l = ED.linhas[+el.getAttribute('data-i')];
-      var ruim = !l.remover && (!valido(l.data) || l.data < ED.hoje || (!l.diaInteiro && (!l.inicio || !l.fim || minutos(l.fim) <= minutos(l.inicio))));
+      var ruim = !l.remover && (!valido(l.data) || l.data < ED.hoje || !l.locais.length || (!l.diaInteiro && (!l.inicio || !l.fim || minutos(l.fim) <= minutos(l.inicio))));
       el.classList.toggle('invalida', ruim);
       if (ruim && erros.indexOf(msgDatas) < 0) erros.push(msgDatas);
     });
@@ -2687,7 +2706,7 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     var remover = ED.linhas.filter(function (l) { return l.remover && l.id; }).map(function (l) { return l.id; });
     var envio = Object.assign({}, d, {
       datas: ED.linhas.filter(function (l) { return !l.remover; }).map(function (l) {
-        return { id: l.id || null, data: l.data, diaInteiro: l.diaInteiro, inicio: l.diaInteiro ? '' : l.inicio, fim: l.diaInteiro ? '' : l.fim, tipo: l.tipo };
+        return { id: l.id || null, data: l.data, diaInteiro: l.diaInteiro, inicio: l.diaInteiro ? '' : l.inicio, fim: l.diaInteiro ? '' : l.fim, tipo: l.tipo, locais: l.locais };
       }),
       remover: remover
     });
@@ -3580,6 +3599,13 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     if (t.hasAttribute('data-vista')) { mudarVista(t.getAttribute('data-vista')); return; }
     if (t.hasAttribute('data-remover')) { F.removidas[t.getAttribute('data-remover')] = true; F.avulsas = F.avulsas.filter(function (d) { return d !== t.getAttribute('data-remover'); }); atualizarForm(); return; }
     if (t.hasAttribute('data-remover-extra')) { F.extras.splice(+t.getAttribute('data-remover-extra'), 1); atualizarForm(); return; }
+    if (t.hasAttribute('data-ed-local') && ED) {
+      lerEdicao();
+      var lx = ED.linhas[+t.getAttribute('data-ed-local')];
+      if (lx) lx.abrirLocal = !lx.abrirLocal;
+      renderLinhasEdicao();
+      return;
+    }
     if (t.hasAttribute('data-ed-remover') && ED) {
       lerEdicao();
       var li = +t.getAttribute('data-ed-remover'), lr = ED.linhas[li];
@@ -3657,7 +3683,8 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
         if (!ED) break;
         lerEdicao();
         var ult = ED.linhas.filter(function (l) { return !l.remover; }).slice(-1)[0] || { diaInteiro: false, inicio: '19:00', fim: '21:00' };
-        ED.linhas.push({ id: null, data: '', diaInteiro: ult.diaInteiro, inicio: ult.inicio || '19:00', fim: ult.fim || '21:00', tipo: 'Evento', remover: false });
+        var locGeral = dadosEdicao().locais;
+        ED.linhas.push({ id: null, data: '', diaInteiro: ult.diaInteiro, inicio: ult.inicio || '19:00', fim: ult.fim || '21:00', tipo: 'Evento', remover: false, locais: locGeral.length ? locGeral : (ult.locais || []).slice() });
         renderLinhasEdicao();
         var campos = $$('#pDatas .ed-data');
         if (campos.length) campos[campos.length - 1].focus();
@@ -3751,6 +3778,18 @@ footer.rodape .links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
     var t = ev.target;
     if (t.classList.contains('ed-dia')) { var hs = $('.hs', t.closest('.ed-linha')); if (hs) hs.hidden = t.checked; }
     if (t.id === 'pPastoral') $('#pPastoralOutra').hidden = t.value !== '__outra';
+    if (t.closest('#pLocais')) {
+      lerEdicao();
+      var geral = dadosEdicao().locais;
+      ED.linhas.forEach(function (l) { if (!l.remover) l.locais = geral.slice(); });
+      renderLinhasEdicao();
+    }
+    if (t.classList.contains('ed-loc')) {
+      lerEdicao();
+      var txt = $('.ed-loc-txt', t.closest('.ed-linha'));
+      var lAtual = ED.linhas[+t.closest('.ed-linha').getAttribute('data-i')];
+      if (txt && lAtual) txt.textContent = lAtual.locais.length ? lAtual.locais.join(', ') : 'nenhum';
+    }
     if (t.closest('#pDatas') || t.closest('#pLocais')) {
       var linha = t.closest('.ed-linha');
       if (linha) linha.classList.remove('invalida');
