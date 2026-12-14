@@ -251,11 +251,14 @@ function verificarConflitos(pedido) {
   const cfg = lerConfig_();
   const locais = limparLista_(pedido.locais, 80);
   const datas = (Array.isArray(pedido.datas) ? pedido.datas : []).slice(0, 400).map(function (d) {
-    return normalizarDataPedido_(d, false, true);
+    const nd = normalizarDataPedido_(d, false, true);
+    const proprios = limparLista_(d && d.locais, 80);
+    nd.locais = proprios.length ? proprios : locais;
+    return nd;
   });
   const linhas = lerReservas_().linhas;
   const ignorar = Array.isArray(pedido.ignorarIds) ? pedido.ignorarIds.map(String) : [];
-  return calcularConflitos_(datas, locais, linhas, cfg, ignorar, null).map(function (lista) {
+  return calcularConflitos_(datas, null, linhas, cfg, ignorar, null).map(function (lista) {
     return lista.map(conflitoPublico_);
   });
 }
@@ -430,6 +433,8 @@ function editarPedido(numero, telefone, mudancas) {
     const editadas = {}, novas = [];
     lista.forEach(function (d) {
       const nd = normalizarDataPedido_(d, false, false);
+      const proprios = limparLista_(d && d.locais, 80);
+      nd.locais = proprios.length ? proprios : p.locais;
       if (d && d.id) {
         const l = porId[String(d.id)];
         if (!l) erro_('Uma das datas não pertence a este pedido. Recarregue a página e tente de novo.');
@@ -441,16 +446,15 @@ function editarPedido(numero, telefone, mudancas) {
     remover.forEach(function (id) { if (!porId[id]) erro_('Uma das datas não pertence a este pedido. Recarregue a página e tente de novo.'); });
 
     // o que muda em cada data ativa
-    const locaisTxt = p.locais.join(', ');
     const alvo = [];
     linhas.forEach(function (l) {
       if (!ativa(l) || remover.indexOf(l.id) >= 0) return;
-      const nd = editadas[l.id] || { data: l.data, diaInteiro: l.diaInteiro, inicio: l.inicio, fim: l.fim, tipo: l.tipo };
-      const muda = nd.data !== l.data || horarioTexto_(nd) !== horarioTexto_(l) || nd.tipo !== l.tipo || locaisTxt !== l.locais.join(', ');
+      const nd = editadas[l.id] || { data: l.data, diaInteiro: l.diaInteiro, inicio: l.inicio, fim: l.fim, tipo: l.tipo, locais: l.locais };
+      const muda = nd.data !== l.data || horarioTexto_(nd) !== horarioTexto_(l) || nd.tipo !== l.tipo || nd.locais.join(', ') !== l.locais.join(', ');
       if (muda) alvo.push({ l: l, nd: nd });
     });
     const datasConf = alvo.map(function (a) { return a.nd; }).concat(novas);
-    const conflitos = calcularConflitos_(datasConf, p.locais, base.linhas, cfg, linhas.map(function (l) { return l.id; }), null);
+    const conflitos = calcularConflitos_(datasConf, null, base.linhas, cfg, linhas.map(function (l) { return l.id; }), null);
     const statusPara = function (temConflito) {
       if (cfg.modo === MODO.AUTO) return ST.CONFIRMADO;
       if (cfg.modo === MODO.SEM_CONFLITO && !temConflito) return ST.CONFIRMADO;
@@ -482,13 +486,13 @@ function editarPedido(numero, telefone, mudancas) {
         campos[COL.INICIO] = nd.diaInteiro ? DIA_INTEIRO : nd.inicio;
         campos[COL.FIM] = nd.diaInteiro ? '' : nd.fim;
         campos[COL.TIPO] = nd.tipo;
-        campos[COL.LOCAL] = locaisTxt;
+        campos[COL.LOCAL] = nd.locais.join(', ');
         campos[COL.STATUS] = st;
         campos[COL.OBS_SECRETARIA] = juntarObs_(l.obsSecretaria, 'Alterado pelo solicitante em ' + quando +
           ' (antes: ' + dataBr_(l.data) + ' ' + horarioTexto_(l) + ' · ' + l.locais.join(', ') + ')');
         alteradas++;
         if (st === ST.PENDENTE) pendentes++;
-        mudou.push(dataBr_(l.data) + ' ' + horarioTexto_(l) + ' → ' + dataBr_(nd.data) + ' ' + horarioTexto_(nd));
+        mudou.push(dataBr_(l.data) + ' ' + horarioTexto_(l) + ' (' + l.locais.join(', ') + ') → ' + dataBr_(nd.data) + ' ' + horarioTexto_(nd) + ' (' + nd.locais.join(', ') + ')');
       }
       if (Object.keys(campos).length) {
         campos[COL.ATUALIZADO] = agora;
@@ -509,7 +513,7 @@ function editarPedido(numero, telefone, mudancas) {
       campos[COL.EVENTO] = p.evento;
       campos[COL.TIPO] = nd.tipo;
       campos[COL.PASTORAL] = p.pastoral;
-      campos[COL.LOCAL] = locaisTxt;
+      campos[COL.LOCAL] = nd.locais.join(', ');
       campos[COL.STATUS] = st;
       campos[COL.RESPONSAVEL] = p.responsavel;
       campos[COL.TELEFONE] = p.telefone;
